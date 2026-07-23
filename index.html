@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dimensionamento Climatizzatore · Carico e macchina</title>
+<style>
+  :root{
+    --ink:#14202B; --bg:#EBEEF1; --card:#FFFFFF;
+    --line:#D6DDE3; --line-strong:#B7C2CC; --muted:#5B6B78; --muted-2:#8595A1;
+    --heat:#D9531E; --heat-soft:#FBEAE2;
+    --water:#1F7A8C; --water-soft:#E2F0F2;
+    --cool:#2B79B5; --cool-soft:#E4EFF8;
+    --green:#1A8A5A; --green-soft:#E3F5EC;
+    --field:#F6F8F9; --focus:#2B6CB0;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:var(--sans);color:var(--ink);background:var(--bg);line-height:1.45;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px 64px}
+
+  header{border-bottom:1px solid var(--line);background:var(--card)}
+  .head-inner{max-width:1080px;margin:0 auto;padding:20px 20px 0}
+  .brand .eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--cool);font-weight:700;margin:0 0 6px}
+  .brand h1{font-size:23px;line-height:1.1;margin:0;font-weight:750;letter-spacing:-.01em}
+  .brand p{margin:6px 0 0;color:var(--muted);font-size:13px;max-width:60ch}
+
+  .stepper{display:flex;gap:0;margin-top:18px;border-bottom:1px solid var(--line)}
+  .step{display:flex;align-items:center;gap:10px;background:none;border:0;cursor:pointer;
+    padding:12px 18px 14px;position:relative;font-family:var(--sans);color:var(--muted);font-size:13.5px}
+  .step .sn{font-family:var(--mono);font-size:12px;width:24px;height:24px;border-radius:6px;
+    display:grid;place-items:center;border:1px solid var(--line-strong);color:var(--muted-2);flex:none;transition:.15s}
+  .step .stext{text-align:left;line-height:1.2}
+  .step .stext b{display:block;font-weight:650;color:inherit}
+  .step .stext small{font-size:11px;color:var(--muted-2)}
+  .step[aria-selected="true"]{color:var(--ink)}
+  .step[aria-selected="true"] .sn{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .step[aria-selected="true"]::after{content:"";position:absolute;left:18px;right:18px;bottom:-1px;height:2px;background:var(--cool)}
+  .step .arrow{color:var(--line-strong);margin:0 2px}
+  @media(max-width:620px){.step .stext small{display:none}.step{padding:11px 12px 13px;gap:8px}}
+
+  .module[hidden]{display:none}
+  .grid{display:grid;grid-template-columns:1fr 392px;gap:28px;margin-top:26px;align-items:start}
+  @media(max-width:880px){.grid{grid-template-columns:1fr;gap:20px}}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .card + .card{margin-top:18px}
+  .card-h{display:flex;align-items:center;gap:10px;padding:13px 18px;border-bottom:1px solid var(--line);background:#FCFDFE}
+  .card-h .n{font-family:var(--mono);font-size:12px;color:var(--muted-2);border:1px solid var(--line-strong);
+    border-radius:5px;width:24px;height:24px;display:grid;place-items:center;flex:none}
+  .card-h h2{font-size:14.5px;margin:0;font-weight:680;letter-spacing:.005em}
+  .card-h .toggle{margin-left:auto}
+  .card-b{padding:16px 18px}
+
+  .row{display:grid;grid-template-columns:1fr 132px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px dotted var(--line)}
+  .row:last-child{border-bottom:0;padding-bottom:2px}
+  .row label{font-size:13.5px;color:var(--ink)}
+  .row label small{display:block;color:var(--muted-2);font-size:11.5px;margin-top:1px}
+  .inp{position:relative;display:flex;align-items:center}
+  .inp input,.inp select{width:100%;font-family:var(--mono);font-size:14px;color:var(--ink);background:var(--field);
+    border:1px solid var(--line-strong);border-radius:7px;padding:8px 10px;text-align:right;-moz-appearance:textfield}
+  .inp select{text-align:left;font-family:var(--sans);font-size:13px}
+  .inp.with-unit input{padding-right:38px}
+  .inp .u{position:absolute;right:10px;font-family:var(--mono);font-size:11.5px;color:var(--muted-2);pointer-events:none}
+  .ele .inp.with-unit,.dyn-row .inp.with-unit{gap:6px}
+  .ele .inp.with-unit input,.dyn-row .inp.with-unit input{width:auto;flex:1 1 auto;min-width:0;padding-right:9px}
+  .ele .inp.with-unit .u,.dyn-row .inp.with-unit .u{position:static;right:auto;flex:none}
+  input:focus,select:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 3px rgba(43,108,176,.15)}
+  input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  input[readonly]{background:var(--cool-soft);border-style:dashed;color:var(--cool)}
+  .full{grid-template-columns:1fr}.full .inp{margin-top:2px}
+
+  .sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+  .sw input{position:absolute;opacity:0;pointer-events:none}
+  .sw .track{width:38px;height:21px;border-radius:11px;background:var(--line-strong);position:relative;transition:background .16s}
+  .sw .track::after{content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:#fff;transition:transform .16s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+  .sw input:checked + .track{background:var(--cool)}
+  .sw input:checked + .track::after{transform:translateX(17px)}
+  .sw input:focus-visible + .track{box-shadow:0 0 0 3px rgba(43,108,176,.3)}
+  .sw .lbl{font-size:12.5px;color:var(--muted);font-weight:600}
+  .collapsible[hidden]{display:none}
+
+  .seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:8px;overflow:hidden;background:var(--field)}
+  .seg button{border:0;background:none;font-family:var(--sans);font-size:12.5px;color:var(--muted);
+    padding:7px 13px;cursor:pointer;border-right:1px solid var(--line)}
+  .seg button:last-child{border-right:0}
+  .seg button[aria-pressed="true"]{background:var(--ink);color:#fff;font-weight:600}
+
+  .geo{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  @media(max-width:520px){.geo{grid-template-columns:1fr 1fr}}
+  .geo .gcell label{font-size:12.5px;color:var(--muted);display:block;margin-bottom:4px}
+  .vol-readout{display:flex;align-items:baseline;gap:8px;margin-top:14px;padding-top:12px;border-top:1px dotted var(--line)}
+  .vol-readout .k{font-size:13px;color:var(--muted)}
+  .vol-readout .v{font-family:var(--mono);font-weight:650;font-size:18px}
+  .vol-readout .v small{font-size:12px;color:var(--muted-2);font-weight:500;margin-left:3px}
+
+  .ele{display:grid;grid-template-columns:34px 1fr 116px 96px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dotted var(--line)}
+  .ele .e-n{font-family:var(--mono);font-size:11.5px;color:var(--muted-2);text-align:center}
+  .ele .e-lbl{font-size:12.8px;line-height:1.25}
+  .ele .e-lbl em{font-style:normal;color:var(--muted-2);font-size:11px;display:block}
+  .ele .inp input{padding:7px 9px;font-size:13px}
+  .ele .e-out{font-family:var(--mono);font-size:13px;text-align:right;color:var(--ink);white-space:nowrap}
+  .ele .e-out small{color:var(--muted-2);font-size:10.5px;margin-left:2px}
+  .ele.linked .inp input{background:var(--cool-soft);border-style:dashed;color:var(--cool)}
+  @media(max-width:600px){
+    .ele{grid-template-columns:30px 1fr 96px;grid-template-rows:auto auto;row-gap:4px}
+    .ele .e-out{grid-column:2 / 4;text-align:left;color:var(--muted);font-size:12px}
+    .ele .e-out::before{content:"= "}
+  }
+  .ele-head{display:grid;grid-template-columns:34px 1fr 116px 96px;gap:10px;padding:0 0 8px;
+    font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-2);font-weight:700;border-bottom:1px solid var(--line)}
+  .ele-head span:nth-child(3),.ele-head span:nth-child(4){text-align:right}
+  @media(max-width:600px){.ele-head{display:none}}
+
+  .subsec{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+  .subsec-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .subsec-h h3{font-size:13px;margin:0;font-weight:680}
+  .subsec-h .dom{margin-left:auto;font-size:11.5px;color:var(--cool);font-weight:600;background:var(--cool-soft);
+    border:1px solid #BFDCF2;border-radius:6px;padding:3px 9px}
+  .dyn-row{display:grid;grid-template-columns:1fr 104px 92px 30px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px dotted var(--line)}
+  .dyn-row select{width:100%;font-family:var(--sans);font-size:12.5px;background:var(--field);border:1px solid var(--line-strong);border-radius:7px;padding:7px 9px}
+  .dyn-row .inp input{padding:7px 9px;font-size:13px}
+  .dyn-out{font-family:var(--mono);font-size:12.5px;text-align:right;color:var(--ink);white-space:nowrap}
+  .dyn-out small{color:var(--muted-2);font-size:10px;margin-left:2px}
+  .dyn-out.pt4{color:var(--muted-2)}
+  .dyn-rm{border:1px solid var(--line-strong);background:var(--card);color:var(--muted);border-radius:6px;
+    width:28px;height:30px;cursor:pointer;font-size:15px;line-height:1}
+  .dyn-rm:hover{border-color:var(--heat);color:var(--heat)}
+  .dyn-add{margin-top:10px;border:1px dashed var(--line-strong);background:var(--field);color:var(--cool);
+    font-family:var(--sans);font-size:12.5px;font-weight:600;border-radius:8px;padding:8px 14px;cursor:pointer}
+  .dyn-add:hover{border-color:var(--cool)}
+  @media(max-width:600px){.dyn-row{grid-template-columns:1fr 84px 28px;grid-template-rows:auto auto;row-gap:4px}
+    .dyn-out{grid-column:1 / 3;text-align:left;color:var(--muted)}.dyn-out::before{content:"= "}}
+  .subsec .win-note{font-size:11.5px;color:var(--muted);background:var(--field);border:1px solid var(--line);border-radius:7px;padding:8px 11px;margin-top:8px;line-height:1.45}
+  .subsec-toggle{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted)}
+
+  .panel{position:sticky;top:18px}
+  .readout{background:var(--ink);color:#fff;border-radius:12px;padding:20px 20px 8px;box-shadow:0 12px 30px -16px rgba(20,32,43,.6)}
+  .readout .ro-eyebrow{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#8FA6B5;font-weight:700;margin:0 0 14px}
+  .gauge{padding:14px 0;border-top:1px solid rgba(255,255,255,.1)}
+  .gauge:first-of-type{border-top:0;padding-top:0}
+  .gauge .g-lbl{font-size:12px;color:#A9BBC7;margin:0 0 4px;display:flex;align-items:center;gap:7px}
+  .dot{width:8px;height:8px;border-radius:50%;flex:none}
+  .dot.cool{background:#56A6E0}.dot.green{background:#3FBD7A}.dot.warn{background:#E8A234}
+  .gauge .g-val{font-family:var(--mono);font-weight:600;font-size:34px;line-height:1;letter-spacing:-.01em}
+  .gauge .g-val .un{font-size:15px;color:#8FA6B5;font-weight:500;margin-left:6px}
+  .gauge.cool .g-val{color:#7CBDF0}.gauge.green .g-val{color:#5DD49A}.gauge.warn .g-val{color:#F0C060}
+
+  .sub{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;margin-top:-6px;padding:6px 18px 14px}
+  .sub-item{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-bottom:1px dotted var(--line);font-size:13px}
+  .sub-item:last-child{border-bottom:0}
+  .sub-item .k{color:var(--muted)}
+  .sub-item .v{font-family:var(--mono);font-weight:600;font-size:14px;color:var(--ink);white-space:nowrap}
+  .sub-item .v small{color:var(--muted-2);font-weight:500;font-size:11px;margin-left:3px}
+
+  .feed{margin-top:12px;background:var(--cool-soft);border:1px solid #BFDCF2;border-radius:10px;padding:13px 14px}
+  .feed .ft{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--cool);font-weight:700;margin:0 0 8px}
+  .feed .fv{font-family:var(--mono);font-size:18px;font-weight:650;color:var(--ink)}
+  .feed .fv small{font-size:12px;color:var(--muted-2);font-weight:500}
+  .feed button{margin-top:11px;width:100%;border:0;border-radius:8px;background:var(--cool);color:#fff;font-family:var(--sans);font-size:13px;font-weight:600;padding:10px;cursor:pointer}
+  .feed button:hover{background:#236699}
+
+  .note-acc{font-size:11.5px;color:var(--muted);background:var(--cool-soft);border:1px solid #BFDCF2;border-radius:8px;padding:10px 12px;margin-top:12px;line-height:1.5}
+  .note-acc b{color:var(--cool)}
+  .src-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--cool);font-weight:600;margin-top:5px}
+  .src-badge.hide{display:none}
+
+  /* Macchina - chip taglia */
+  .taglia-chip{display:inline-block;font-family:var(--mono);font-size:13px;font-weight:700;
+    background:var(--cool-soft);border:1.5px solid #BFDCF2;border-radius:8px;padding:5px 12px;color:var(--cool)}
+  .taglia-chip.ok{background:var(--green-soft);border-color:#9ADCBE;color:var(--green)}
+  .taglia-chip.warn{background:#FFF6E4;border-color:#F0C060;color:#A06000}
+
+  /* classe energetica */
+  .classe-bar{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+  .classe-item{display:flex;align-items:center;gap:8px;font-size:12.5px}
+  .classe-item .cl-lbl{font-family:var(--mono);font-weight:700;width:28px;text-align:center;
+    border-radius:4px;padding:2px 0;color:#fff;font-size:12px}
+  .classe-item .cl-bar{height:8px;border-radius:4px;transition:width .3s}
+  .classe-item.active .cl-lbl{outline:2px solid var(--ink);outline-offset:1px}
+  .cl-A{background:#1A8A5A}.cl-B{background:#4CAF50}.cl-C{background:#8BC34A}
+  .cl-D{background:#CDDC39}.cl-E{background:#FFC107}.cl-F{background:#FF9800}.cl-G{background:#F44336}
+
+  /* unità interne */
+  .units-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .unit-card{background:var(--field);border:1px solid var(--line-strong);border-radius:8px;padding:10px 12px}
+  .unit-card .uc-n{font-family:var(--mono);font-size:11px;color:var(--muted-2);margin-bottom:4px}
+  .unit-card .uc-val{font-family:var(--mono);font-size:16px;font-weight:700;color:var(--ink)}
+  .unit-card .uc-sub{font-size:11px;color:var(--muted);margin-top:2px}
+
+  details.method{margin-top:26px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+  details.method>summary{padding:14px 18px;cursor:pointer;font-weight:650;font-size:14px;list-style:none;display:flex;align-items:center;gap:10px}
+  details.method>summary::-webkit-details-marker{display:none}
+  details.method>summary .chev{margin-left:auto;color:var(--muted-2);transition:transform .15s}
+  details.method[open]>summary .chev{transform:rotate(90deg)}
+  .method-body{padding:2px 20px 20px;border-top:1px solid var(--line);font-size:13.5px}
+  .method-body h3{font-size:13px;margin:18px 0 6px;color:var(--cool);letter-spacing:.02em;text-transform:uppercase;font-weight:700}
+  .method-body p{margin:0 0 10px;color:#33424E}
+  .formula{font-family:var(--mono);font-size:13px;background:var(--field);border:1px solid var(--line);border-radius:7px;padding:10px 12px;margin:8px 0;overflow-x:auto}
+  .method-body ul{margin:6px 0 12px;padding-left:18px;color:#33424E}.method-body li{margin:3px 0}
+  .disclaimer{font-size:11.5px;color:var(--muted);border-top:1px solid var(--line);margin-top:18px;padding-top:12px;line-height:1.55}
+
+  .stepnav{display:flex;justify-content:space-between;margin-top:24px;gap:12px}
+  .stepnav button{font-family:var(--sans);font-size:13.5px;font-weight:600;padding:11px 20px;border-radius:9px;cursor:pointer;border:1px solid var(--line-strong);background:var(--card);color:var(--ink)}
+  .stepnav button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .stepnav button.primary:hover{background:#0c1620}
+  .stepnav .spacer{flex:1}
+
+  footer{max-width:1080px;margin:34px auto 0;padding:0 20px;color:var(--muted-2);font-size:11.5px}
+</style>
+</head>
+<body>
+<header>
+  <div class="head-inner">
+    <div class="brand">
+      <p class="eyebrow">Dimensionamento preventivo · multi-modulo</p>
+      <h1>Climatizzatore · dal carico alla macchina</h1>
+      <p>Catena di calcolo: il carico di raffrescamento estivo alimenta automaticamente il dimensionamento della macchina e la stima delle prestazioni stagionali.</p>
+    </div>
+    <div class="stepper" role="tablist">
+      <button class="step" role="tab" aria-selected="true" data-go="1">
+        <span class="sn">01</span><span class="stext"><b>Carico estivo</b><small>fabbisogno di raffrescamento</small></span>
+      </button>
+      <span class="arrow" aria-hidden="true">›</span>
+      <button class="step" role="tab" aria-selected="false" data-go="2">
+        <span class="sn">02</span><span class="stext"><b>Scelta macchina</b><small>taglia · tipologia · de-rating</small></span>
+      </button>
+      <span class="arrow" aria-hidden="true">›</span>
+      <button class="step" role="tab" aria-selected="false" data-go="3">
+        <span class="sn">03</span><span class="stext"><b>Prestazioni</b><small>SEER · consumi · classe</small></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ===================== MODULO 1 · CARICO ESTIVO ===================== -->
+  <div class="module" data-step="1">
+    <div class="grid">
+      <div class="inputs">
+
+        <section class="card">
+          <div class="card-h"><span class="n">A</span><h2>Geometria e zona climatica</h2></div>
+          <div class="card-b">
+            <div class="geo">
+              <div class="gcell"><label>Lunghezza (m)</label><div class="inp"><input id="g_l" type="number" step="0.5" value="25"></div></div>
+              <div class="gcell"><label>Larghezza (m)</label><div class="inp"><input id="g_w" type="number" step="0.5" value="10"></div></div>
+              <div class="gcell"><label>Altezza (m)</label><div class="inp"><input id="g_h" type="number" step="0.1" value="3.0"></div></div>
+            </div>
+            <div class="vol-readout">
+              <span class="k">Superficie / Volume</span>
+              <span class="v"><span id="g_sup">250,0</span><small>m²</small></span>
+              <span class="v" style="margin-left:16px"><span id="g_vol">750,0</span><small>m³</small></span>
+            </div>
+            <div class="row" style="border-bottom:0;padding-top:14px">
+              <label>Zona climatica<small>coefficienti di carico estivo</small></label>
+              <div class="seg" id="zona" role="group" style="justify-self:end">
+                <button data-z="0" aria-pressed="true">Nord</button>
+                <button data-z="1" aria-pressed="false">Centro</button>
+                <button data-z="2" aria-pressed="false">Sud / Isole</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-h"><span class="n">B</span><h2>Carichi di raffrescamento</h2></div>
+          <div class="card-b">
+            <div class="ele-head"><span>#</span><span>Elemento</span><span>Quantità</span><span>Parziale</span></div>
+            <div id="eles"></div>
+
+            <!-- Finestre dinamiche -->
+            <div class="subsec">
+              <div class="subsec-h">
+                <h3>Finestre esposte</h3>
+                <span class="dom" id="winDom" style="visibility:hidden">dominante: —</span>
+              </div>
+              <div id="wins"></div>
+              <button class="dyn-add" id="addWin">+ Aggiungi finestra</button>
+              <div class="subsec-toggle">
+                <label class="sw"><input id="winDominant" type="checkbox" checked><span class="track"></span></label>
+                <span>Solo l'esposizione dominante al punto 3 (massimo apporto solare); le altre al punto 4 (coeff. diffuso). Disattiva per sommare tutte a pieno coefficiente.</span>
+              </div>
+              <div class="win-note">Coefficienti in W/m² di superficie vetrata netta per Zona Nord / Centro / Sud: S o E = 140/145/160 · SO = 250/265/280 · O = 345/360/380 · NO o SE = 185/200/210. Punto 4 (diffuso) = 36/48/66 W/m².</div>
+            </div>
+
+
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-h"><span class="n">C</span><h2>Carichi interni aggiuntivi</h2></div>
+          <div class="card-b">
+            <div class="row"><label>Apparecchiature elettriche<small>potenza installata totale in funzione</small></label><div class="inp with-unit"><input id="ci_app" type="number" step="50" value="500"><span class="u">W</span></div></div>
+            <div class="row" style="border-bottom:0"><label>Margine di sicurezza<small>applicato al carico totale</small></label><div class="inp with-unit"><input id="ci_marg" type="number" step="1" min="0" max="30" value="10"><span class="u">%</span></div></div>
+          </div>
+        </section>
+
+      </div>
+
+      <div class="panel">
+        <div class="readout">
+          <p class="ro-eyebrow">Carico di raffrescamento</p>
+          <div class="gauge cool"><p class="g-lbl"><span class="dot cool"></span>Fabbisogno totale (al lordo margine)</p><div class="g-val"><span id="f_kw">—</span><span class="un">kW</span></div></div>
+        </div>
+        <div class="sub">
+          <div class="sub-item"><span class="k">Potenza lorda (senza margine)</span><span class="v"><span id="f_wlord">—</span> <small>W</small></span></div>
+          <div class="sub-item"><span class="k">di cui finestre (apporti solari)</span><span class="v"><span id="f_win">—</span> <small>W</small></span></div>
+          <div class="sub-item"><span class="k">di cui carichi interni</span><span class="v"><span id="f_ci">—</span> <small>W</small></span></div>
+          <div class="sub-item"><span class="k">Equivalente</span><span class="v"><span id="f_btu">—</span> <small>BTU/h</small></span></div>
+          <div class="sub-item"><span class="k">Carico specifico</span><span class="v"><span id="f_spec">—</span> <small>W/m²</small></span></div>
+          <div class="feed">
+            <p class="ft">Collegamento al modulo macchina</p>
+            <div class="fv"><span id="f_link">—</span> <small>kW → potenza frigorifera richiesta</small></div>
+            <button id="toMacchina">Usa nel dimensionamento macchina →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <details class="method">
+      <summary>📐 Metodo di calcolo – Modulo 01<span class="chev">›</span></summary>
+      <div class="method-body">
+        <h3>Metodo speditivo a coefficienti (Carrier semplificato)</h3>
+        <p>Stima di prima approssimazione del carico termico estivo. I coefficienti incorporano irraggiamento solare, trasmittanza media dell'involucro e temperatura esterna di progetto per zona climatica.</p>
+        <div class="formula">Q_tot = Q_involucro + Q_rinnovo_aria + Q_finestre + Q_occupanti + Q_luci + Q_apparecchi</div>
+        <h3>Finestre – regola dell'esposizione dominante</h3>
+        <p>Il carico solare sulle finestre dipende dall'esposizione. Il metodo Carrier prevede che solo l'esposizione con apporto massimo venga calcolata al pieno coefficiente (punto 3); tutte le altre vengono conteggiate al coefficiente diffuso (punto 4 = 36/48/66 W/m² per Nord/Centro/Sud). Questo evita la sovrastima da somma di picchi simultanei che non si verificano mai tutti insieme.</p>
+        <h3>De-rating e margine</h3>
+        <p>Il margine di sicurezza (default 10%) è applicato al carico totale prima di passare il valore al Modulo 02. Il de-rating della macchina a +35°C viene invece applicato nel Modulo 02.</p>
+        <div class="disclaimer">Strumento di pre-dimensionamento per stime di prima approssimazione. I coefficienti sono di letteratura tecnica (AiCARR, UNI EN 12831, Carrier) e non sostituiscono il calcolo di progetto secondo UNI EN 15243. L'utilizzatore è responsabile della congruità dei risultati.</div>
+      </div>
+    </details>
+
+    <div class="stepnav"><div class="spacer"></div><button class="primary" data-go="2">Vai alla scelta macchina →</button></div>
+  </div>
+
+  <!-- ===================== MODULO 2 · SCELTA MACCHINA ===================== -->
+  <div class="module" data-step="2" hidden>
+    <div class="grid">
+      <div class="inputs">
+
+        <section class="card">
+          <div class="card-h"><span class="n">1</span><h2>Potenza frigorifera richiesta</h2></div>
+          <div class="card-b">
+            <div class="row">
+              <label>Potenza frigorifera netta<span class="src-badge hide" id="srcBadge">↳ dal Modulo 01 · Carico estivo</span></label>
+              <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+                <div class="seg" id="pimpMode" style="font-size:11px">
+                  <button data-m="link" aria-pressed="false">Da carico</button>
+                  <button data-m="man" aria-pressed="true">Manuale</button>
+                </div>
+                <div class="inp with-unit" style="width:132px"><input id="P_req" type="number" step="0.1" value="8.0"><span class="u">kW</span></div>
+              </div>
+            </div>
+            <div class="row" style="border-bottom:0"><label>Temperatura esterna di progetto<small>condizione di picco estate (tipico: +35 °C)</small></label><div class="inp with-unit"><input id="T_ext" type="number" step="1" value="35"><span class="u">°C</span></div></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-h"><span class="n">2</span><h2>Tipologia macchina</h2></div>
+          <div class="card-b">
+            <div class="row full"><label>Tipo di sistema<small>determina la logica di suddivisione delle unità</small></label>
+              <div class="inp"><select id="tipo_mac">
+                <option value="mono">Monosplit – 1 unità interna / 1 esterna</option>
+                <option value="multi">Multisplit – più unità interne / 1 esterna</option>
+                <option value="canale">Canalizzato – UTA / split canalizzato</option>
+                <option value="vrf">VRF / VRV – sistema a portata variabile di refrigerante</option>
+              </select></div>
+            </div>
+            <div class="row" id="row_nui"><label>Numero di unità interne<small>per multisplit / VRF</small></label><div class="inp"><input id="n_ui" type="number" step="1" min="1" value="2"></div></div>
+            <div class="row" style="border-bottom:0"><label>Tecnologia compressore</label>
+              <div class="seg" id="tipoComp" style="font-size:11px">
+                <button data-c="inv" aria-pressed="true">Inverter</button>
+                <button data-c="onoff" aria-pressed="false">On/Off</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-h"><span class="n">3</span><h2>De-rating e adattamento</h2></div>
+          <div class="card-b">
+            <div class="row"><label>De-rating resa frigorifera a T_ext<small>rispetto alle condizioni nominali (T7/T35)</small></label><div class="inp with-unit"><input id="derr" type="number" step="1" min="70" max="100" value="90"><span class="u">%</span></div></div>
+            <div class="row"><label>Fattore di contemporaneità<small>per multisplit / VRF: % del carico totale simultaneo</small></label><div class="inp with-unit"><input id="fc" type="number" step="5" min="50" max="100" value="100"><span class="u">%</span></div></div>
+            <div class="row" style="border-bottom:0"><label>Margine di taglia commerciale<small>arrotondamento alla taglia superiore</small></label><div class="inp with-unit"><input id="marg_mac" type="number" step="5" min="0" max="30" value="0"><span class="u">%</span></div></div>
+          </div>
+        </section>
+
+      </div>
+
+      <div class="panel">
+        <div class="readout">
+          <p class="ro-eyebrow">Dimensionamento macchina</p>
+          <div class="gauge cool"><p class="g-lbl"><span class="dot cool"></span>Potenza nominale minima richiesta</p><div class="g-val"><span id="r_pnom">—</span><span class="un">kW</span></div></div>
+        </div>
+        <div class="sub">
+          <div class="sub-item"><span class="k">Potenza frigorifera richiesta</span><span class="v"><span id="r_preq">—</span> <small>kW</small></span></div>
+          <div class="sub-item"><span class="k">Potenza con de-rating applicato</span><span class="v"><span id="r_pderr">—</span> <small>kW</small></span></div>
+          <div class="sub-item"><span class="k">Fattore di contemporaneità</span><span class="v"><span id="r_fc">—</span> <small>%</small></span></div>
+          <div class="sub-item"><span class="k">Taglia commerciale suggerita</span><span class="v"><span id="r_taglia" class="taglia-chip">—</span></span></div>
+          <div class="sub-item" id="row_uiout"><span class="k">Suddivisione unità interne</span><span class="v"><span id="r_ui">—</span></span></div>
+          <div class="note-acc" id="note_mac">Il de-rating corregge la resa nominale (condizioni T7/T35) alla temperatura esterna di progetto. Per sistemi multisplit il fattore di contemporaneità riduce la potenza esterna richiesta rispetto alla somma delle interne.</div>
+          <div style="margin-top:14px">
+            <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;font-weight:600;text-transform:uppercase;letter-spacing:.05em">Taglie commerciali standard</div>
+            <div id="taglie_vis" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stepnav"><button data-go="1">← Torna al carico</button><div class="spacer"></div><button class="primary" data-go="3">Vai alle prestazioni →</button></div>
+  </div>
+
+  <!-- ===================== MODULO 3 · PRESTAZIONI ===================== -->
+  <div class="module" data-step="3" hidden>
+    <div class="grid">
+      <div class="inputs">
+
+        <section class="card">
+          <div class="card-h"><span class="n">A</span><h2>Dati macchina</h2></div>
+          <div class="card-b">
+            <div class="row">
+              <label>Potenza frigorifera nominale macchina<span class="src-badge hide" id="macBadge">↳ taglia suggerita Modulo 02</span></label>
+              <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+                <div class="seg" id="pmacMode" style="font-size:11px">
+                  <button data-m="link" aria-pressed="false">Da macchina</button>
+                  <button data-m="man" aria-pressed="true">Manuale</button>
+                </div>
+                <div class="inp with-unit" style="width:132px"><input id="p_mac" type="number" step="0.5" value="9.0"><span class="u">kW</span></div>
+              </div>
+            </div>
+            <div class="row"><label>EER nominale dichiarato<small>a condizioni T27/T35 per Reg. UE 206/2012</small></label><div class="inp"><input id="eer" type="number" step="0.1" value="3.5"></div></div>
+            <div class="row" style="border-bottom:0"><label>COP riscaldamento (opz.)<small>a T20/T7 · solo informativo</small></label><div class="inp"><input id="cop" type="number" step="0.1" value="4.0"></div></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-h"><span class="n">B</span><h2>Ore di utilizzo stagionale</h2></div>
+          <div class="card-b">
+            <div class="row"><label>Ore stagionali di raffrescamento<small>tipico: 600–1200 h/anno per zona Nord/Centro/Sud</small></label><div class="inp with-unit"><input id="h_raff" type="number" step="50" value="700"><span class="u">h/a</span></div></div>
+            <div class="row" style="border-bottom:0"><label>Carico medio stagionale<small>rispetto al carico di picco (tipico: 40–60%)</small></label><div class="inp with-unit"><input id="clm" type="number" step="5" min="10" max="100" value="50"><span class="u">%</span></div></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-h"><span class="n">C</span><h2>Zona SEER (Reg. UE 206/2012)</h2></div>
+          <div class="card-b">
+            <div class="row full" style="border-bottom:0"><label>Zona climatica di riferimento per SEER<small>Reg. UE 206/2012: Average = Italia nord/centro; Warmer = Sud/Isole</small></label>
+              <div class="inp"><select id="zona_seer">
+                <option value="colder">Colder (H_CE = 350 h)</option>
+                <option value="average" selected>Average (H_CE = 750 h)</option>
+                <option value="warmer">Warmer (H_CE = 1400 h)</option>
+              </select></div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <div class="panel">
+        <div class="readout">
+          <p class="ro-eyebrow">Prestazioni stagionali</p>
+          <div class="gauge cool"><p class="g-lbl"><span class="dot cool"></span>SEER stimato</p><div class="g-val"><span id="p_seer">—</span></div></div>
+          <div class="gauge green"><p class="g-lbl"><span class="dot green"></span>Consumo annuo stimato</p><div class="g-val"><span id="p_kwh">—</span><span class="un">kWh/a</span></div></div>
+        </div>
+        <div class="sub">
+          <div class="sub-item"><span class="k">Energia frigorifera prodotta</span><span class="v"><span id="p_efrig">—</span> <small>kWh/a</small></span></div>
+          <div class="sub-item"><span class="k">EER nominale</span><span class="v"><span id="p_eer">—</span></span></div>
+          <div class="sub-item"><span class="k">Classe energetica indicativa</span><span class="v"><span id="p_classe_txt">—</span></span></div>
+          <div class="note-acc">SEER stimato con metodo bin semplificato su 8 fasce di carico parziale (Reg. UE 206/2012). Il valore dipende dalla tecnologia inverter/on-off e dalla zona climatica. Verificare il SEER certificato dal costruttore per la classificazione energetica ufficiale.</div>
+          <div style="margin-top:14px">
+            <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;font-weight:600;text-transform:uppercase;letter-spacing:.05em">Classi energetica Reg. UE 206/2012</div>
+            <div class="classe-bar" id="classeBar"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <details class="method">
+      <summary>📐 Metodo di calcolo – Moduli 02 e 03<span class="chev">›</span></summary>
+      <div class="method-body">
+        <h3>Modulo 02 · De-rating e taglia</h3>
+        <p>La resa frigorifera nominale è dichiarata a T_int=27°C / T_ext=35°C (condizioni standard Eurovent). A temperature esterne superiori la resa cala. Il de-rating corregge la resa nominale richiesta alla temperatura di progetto.</p>
+        <div class="formula">P_nominale_min = P_frigorifera_richiesta / (de-rating/100) × (100/fc%)</div>
+        <p>Per multisplit e VRF si applica il fattore di contemporaneità: non tutte le zone raggiungono il picco contemporaneamente. Un valore tipico è 70–85% per uso misto uffici/residenziale.</p>
+        <h3>Taglie commerciali di riferimento (kW)</h3>
+        <p>Monosplit: 1,5 · 2,0 · 2,5 · 3,2 · 3,5 · 4,0 · 5,0 · 6,0 · 7,0 · 8,0 kW. Multisplit/VRF: da 5 kW per blocchi da 1,5–3,5 kW per unità interna, fino a 100+ kW. Canalizzati: 4 · 6 · 8 · 10 · 12 · 14 · 16 · 20 kW e oltre.</p>
+        <h3>Modulo 03 · SEER e consumi</h3>
+        <p>Il SEER (Seasonal Energy Efficiency Ratio) secondo Reg. UE 206/2012 è calcolato su 8 fasce di carico parziale (PLR = 100%, 87%, 75%, 63%, 50%, 38%, 25%, 13%). La stima speditiva applica un coefficiente di degrado del rendimento a carico parziale (Cd = 0,25 per on/off; ≈ 0 per inverter) e l'andamento del SEER per zona climatica (H_CE: ore equivalenti a pieno carico).</p>
+        <div class="formula">SEER_stima = EER_nom × F_seer      F_seer ≈ 1,15–1,45 (inverter) · 0,85–1,05 (on/off)</div>
+        <div class="formula">E_annua = (P_richiesta × h_stagionali × CLm%) / SEER_stima</div>
+        <h3>Soglie classe energetica (Reg. UE 206/2012, zona Average)</h3>
+        <p>A+++ SEER ≥ 8,5 · A++ ≥ 6,1 · A+ ≥ 5,6 · A ≥ 5,1 · B ≥ 4,6 · C ≥ 4,0 · D ≥ 3,4 · E ≥ 2,8 · F ≥ 2,1 · G &lt; 2,1 (valori zona Average; variano per Colder/Warmer).</p>
+        <div class="disclaimer">Strumento di pre-dimensionamento per stime di prima approssimazione. Il SEER calcolato è una stima speditiva: il valore certificato va verificato sulla scheda tecnica del costruttore (test EN 14825). Non sostituisce il progetto definitivo né la dichiarazione di conformità Reg. UE 206/2012. L'utilizzatore è responsabile della congruità dei risultati.</div>
+      </div>
+    </details>
+
+    <div class="stepnav"><button data-go="2">← Torna alla macchina</button><div class="spacer"></div></div>
+  </div>
+
+  <footer>Calcolo client-side · nessun dato trasmesso · deployabile su GitHub Pages</footer>
+</div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const num = id => { const v=parseFloat($(id).value); return isNaN(v)?0:v; };
+  const numEl = el => { const v=parseFloat(el.value); return isNaN(v)?0:v; };
+  const fmt = (x,d=1)=> !isFinite(x)?"—":x.toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+  const state = { carico:0, pimpMode:'man', pmacMode:'man', tagliaSuggerita:0 };
+  let zona = 0;
+  let tipoComp = 'inv';
+
+  /* ===== coefficienti Modulo 01 ===== */
+  const SIMPLE = [
+    {n:'1', lbl:'Pavimento (su terreno o solaio freddo)', unit:'m²', c:[7,7,7], geo:'floor', def:250},
+    {n:'2', lbl:'Rinnovo aria', sub:'0,5 ricambi/h · coeff. per m³', unit:'m³', c:[6,7,8], geo:'vol', def:750},
+    {n:'5', lbl:'Pareti esterne esposte al sole', unit:'m²', c:[36,42,54], def:60},
+    {n:'6', lbl:'Pareti esterne non al sole', sub:'esposizioni non soleggiate', unit:'m²', c:[20,30,45], def:40},
+    {n:'7', lbl:'Pareti/soffitti verso locali non climatizzati', unit:'m²', c:[10,15,20], def:0},
+    {n:'12',lbl:'Occupanti', unit:'n.', c:[150,150,150], def:10},
+    {n:'13',lbl:'Illuminazione', sub:'potenza installata totale', unit:'W', c:[1,1,1], direct:true, def:600},
+  ];
+  const WIN = [
+    {key:'SE', lbl:'S o E',    c:[140,145,160]},
+    {key:'SO', lbl:'SO',       c:[250,265,280]},
+    {key:'O',  lbl:'O',        c:[345,360,380]},
+    {key:'NOSE',lbl:'NO o SE', c:[185,200,210]},
+  ];
+  const WIN_PT4 = [36,48,66];
+
+  const dirty = {};
+
+  /* ===== righe fisse ===== */
+  const cont = $('eles');
+  SIMPLE.forEach((e,i)=>{
+    const linked = !!e.geo;
+    const div=document.createElement('div');
+    div.className='ele'+(linked?' linked':'');
+    div.innerHTML='<span class="e-n">'+e.n+'</span>'+
+      '<span class="e-lbl">'+e.lbl+(e.sub?'<em>'+e.sub+'</em>':'')+'</span>'+
+      '<span class="inp with-unit"><input id="s_'+i+'" type="number" step="0.5" value="'+e.def+'"><span class="u">'+e.unit+'</span></span>'+
+      '<span class="e-out"><span id="so_'+i+'">0</span><small>W</small></span>';
+    cont.appendChild(div);
+  });
+
+  /* ===== finestre dinamiche ===== */
+  function winRow(exp, area){
+    const opts = WIN.map(w=>'<option value="'+w.key+'"'+(w.key===exp?' selected':'')+'>'+w.lbl+'</option>').join('');
+    const div=document.createElement('div'); div.className='dyn-row';
+    div.innerHTML='<select class="w-exp">'+opts+'</select>'+
+      '<span class="inp with-unit"><input class="w-area" type="number" step="0.5" value="'+area+'"><span class="u">m²</span></span>'+
+      '<span class="dyn-out"><span class="w-out">0</span><small>W</small></span>'+
+      '<button class="dyn-rm" title="Rimuovi">×</button>';
+    return div;
+  }
+  function addWin(exp,area){ $('wins').appendChild(winRow(exp||'SE', area==null?15:area)); computeFab(); }
+  [['SE',25],['SO',15],['O',20],['NOSE',10]].forEach(w=>addWin(w[0],w[1]));
+
+
+
+  /* ===== geometria ===== */
+  function syncGeo(){
+    const L=num('g_l'), W=num('g_w'), H=num('g_h');
+    const sup=L*W, vol=L*W*H;
+    $('g_sup').textContent=fmt(sup,1);
+    $('g_vol').textContent=fmt(vol,1);
+    SIMPLE.forEach((e,i)=>{
+      if(e.geo==='floor' && !dirty.floor) $('s_'+i).value=+(sup).toFixed(1);
+      if(e.geo==='vol'   && !dirty.vol)   $('s_'+i).value=+(vol).toFixed(1);
+    });
+  }
+
+  /* ===== calcolo fabbisogno ===== */
+  function computeFab(){
+    let simpleW=0;
+    SIMPLE.forEach((e,i)=>{
+      const q=num('s_'+i);
+      const part=e.direct ? q : q*e.c[zona];
+      $('so_'+i).textContent=fmt(part,0);
+      simpleW+=part;
+    });
+
+    // finestre
+    const rows=Array.prototype.slice.call($('wins').querySelectorAll('.dyn-row'));
+    const dominantMode=$('winDominant').checked;
+    const grp={};
+    rows.forEach(r=>{
+      const exp=r.querySelector('.w-exp').value, a=numEl(r.querySelector('.w-area'));
+      const cf=WIN.find(w=>w.key===exp).c[zona];
+      grp[exp]=(grp[exp]||0)+a*cf;
+    });
+    let dom=null,mx=-1; for(const e in grp){ if(grp[e]>mx){mx=grp[e];dom=e;} }
+    let winW=0;
+    rows.forEach(r=>{
+      const exp=r.querySelector('.w-exp').value, a=numEl(r.querySelector('.w-area'));
+      const cf=WIN.find(w=>w.key===exp).c[zona];
+      let part, isPt4=false;
+      if(!dominantMode){ part=a*cf; }
+      else if(exp===dom){ part=a*cf; }
+      else { part=a*WIN_PT4[zona]; isPt4=true; }
+      const out=r.querySelector('.w-out');
+      out.textContent=fmt(part,0);
+      out.parentElement.classList.toggle('pt4', isPt4);
+      winW+=part;
+    });
+    $('winDom').textContent = dom ? ('dominante: '+WIN.find(w=>w.key===dom).lbl) : 'dominante: —';
+    $('winDom').style.visibility = dominantMode && dom ? 'visible' : 'hidden';
+
+    // carichi interni aggiuntivi
+    const ciW = num('ci_app');
+    const marg = 1 + num('ci_marg')/100;
+    const totLord = simpleW + winW + ciW;
+    const totW = totLord * marg;
+    const kW = totW/1000;
+    const area = num('g_l')*num('g_w');
+
+    $('f_wlord').textContent=fmt(totLord,0);
+    $('f_win').textContent=fmt(winW,0);
+
+    $('f_ci').textContent=fmt(ciW,0);
+    $('f_kw').textContent=fmt(kW,2);
+    $('f_btu').textContent=fmt(totW*3.41,0);
+    $('f_spec').textContent=area>0?fmt(totW/area,0):'—';
+    $('f_link').textContent=fmt(kW,2);
+    state.carico=kW;
+    if(state.pimpMode==='link'){ $('P_req').value=+kW.toFixed(2); computeMacchina(); }
+  }
+
+  /* ===== listeners modulo 1 ===== */
+  ['g_l','g_w','g_h'].forEach(id=> $(id).addEventListener('input',()=>{syncGeo();computeFab();}));
+  SIMPLE.forEach((e,i)=> $('s_'+i).addEventListener('input',()=>{
+    if(e.geo==='floor')dirty.floor=true; if(e.geo==='vol')dirty.vol=true; computeFab();
+  }));
+  $('wins').addEventListener('input', computeFab);
+  $('wins').addEventListener('click', ev=>{ const b=ev.target.closest('.dyn-rm'); if(b){ b.closest('.dyn-row').remove(); computeFab(); } });
+  $('addWin').addEventListener('click', ()=>addWin('SE',15));
+
+  ['ci_app','ci_marg'].forEach(id=> $(id).addEventListener('input', computeFab));
+  $('zona').addEventListener('click', ev=>{ const b=ev.target.closest('button'); if(!b)return;
+    zona=+b.dataset.z;
+    Array.prototype.forEach.call($('zona').children,x=>x.setAttribute('aria-pressed',x===b));
+    computeFab(); });
+  $('winDominant').addEventListener('change', computeFab);
+  $('toMacchina').addEventListener('click', ()=>{
+    setPimpMode('link'); goStep(2);
+  });
+
+  /* ===== MODULO 2 · MACCHINA ===== */
+  // taglie per tipo
+  const TAGLIE = {
+    mono:  [1.5,2.0,2.5,3.2,3.5,4.0,5.0,6.0,7.0,8.0,9.0,10.0,12.0,14.0],
+    multi: [5.0,6.3,7.1,8.0,10.0,12.5,14.0,16.0,18.0,20.0,22.4,25.0,28.0,31.5],
+    canale:[4.0,5.6,6.0,7.1,8.0,10.0,12.0,14.0,16.0,20.0,22.4,25.0,28.0],
+    vrf:   [8.0,10.0,12.5,14.0,16.0,18.0,20.0,22.4,25.0,28.0,33.5,40.0,45.0,50.0,56.0,63.0,80.0,100.0],
+  };
+
+  function setPimpMode(mode){
+    state.pimpMode=mode;
+    Array.prototype.forEach.call($('pimpMode').children,b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
+    const inp=$('P_req');
+    if(mode==='link'){ inp.readOnly=true; inp.value=+(state.carico||0).toFixed(2); $('srcBadge').classList.remove('hide'); }
+    else{ inp.readOnly=false; $('srcBadge').classList.add('hide'); }
+    computeMacchina();
+  }
+  $('pimpMode').addEventListener('click', ev=>{ const b=ev.target.closest('button'); if(b) setPimpMode(b.dataset.m); });
+  $('tipoComp').addEventListener('click', ev=>{ const b=ev.target.closest('button'); if(!b)return;
+    tipoComp=b.dataset.c;
+    Array.prototype.forEach.call($('tipoComp').children,x=>x.setAttribute('aria-pressed',x===b));
+    computeMacchina(); });
+  $('tipo_mac').addEventListener('change', ()=>{ 
+    const t=$('tipo_mac').value;
+    $('row_nui').style.display=(t==='mono'||t==='canale')?'none':'grid';
+    computeMacchina(); 
+  });
+  ['P_req','T_ext','derr','fc','marg_mac','n_ui'].forEach(id=> $(id).addEventListener('input', computeMacchina));
+
+  function computeMacchina(){
+    const Preq=num('P_req');
+    const derr=num('derr')/100;
+    const fc=num('fc')/100;
+    const marg=1+num('marg_mac')/100;
+    const tipo=$('tipo_mac').value;
+    const nui=Math.max(1,Math.round(num('n_ui')));
+
+    // potenza nominale minima necessaria
+    const Pnom = derr>0 ? (Preq/derr)*(fc>0?1/fc:1) : Preq;
+    const PnomMarg = Pnom * marg;
+
+    // taglia commerciale
+    const list = TAGLIE[tipo]||TAGLIE.mono;
+    let taglia = list.find(t=>t>=PnomMarg);
+    if(!taglia) taglia = Math.ceil(PnomMarg*2)/2;
+
+    state.tagliaSuggerita = taglia;
+
+    // suddivisione unità interne (solo multi/vrf)
+    let uiStr='—';
+    if(tipo==='multi'||tipo==='vrf'){
+      const qUi = taglia>0 ? taglia/nui : 0;
+      uiStr = nui+'× '+fmt(qUi,1)+' kW/cad.';
+    } else if(tipo==='mono'){
+      uiStr='1× '+fmt(taglia,1)+' kW';
+    } else if(tipo==='canale'){
+      uiStr='1 UTA · '+fmt(taglia,1)+' kW';
+    }
+
+    $('r_preq').textContent=fmt(Preq,2);
+    $('r_pderr').textContent=fmt(Pnom,2);
+    $('r_fc').textContent=fmt(fc*100,0);
+    $('r_pnom').textContent=fmt(PnomMarg,2);
+    $('r_ui').textContent=uiStr;
+    $('row_uiout').style.display=(tipo==='mono'||tipo==='canale')&&tipo!=='vrf'?'flex':'flex';
+
+    // chip taglia
+    const chip=$('r_taglia');
+    chip.textContent=fmt(taglia,1)+' kW';
+    const ratio = Preq>0 ? taglia/Preq : 1;
+    chip.className='taglia-chip'+(ratio>=1.3?' warn': ratio>=1?'':' ok');
+
+    // visualizza barra taglie commerciali
+    const tv=$('taglie_vis'); tv.innerHTML='';
+    list.forEach(t=>{
+      const span=document.createElement('span');
+      span.textContent=fmt(t,1)+' kW';
+      span.style.cssText='font-family:var(--mono);font-size:12px;padding:4px 9px;border-radius:6px;border:1px solid var(--line-strong);background:var(--field);color:var(--muted)';
+      if(t===taglia){ span.style.background='var(--cool-soft)';span.style.borderColor='#BFDCF2';span.style.color='var(--cool)';span.style.fontWeight='700'; }
+      tv.appendChild(span);
+    });
+
+    // cascade a modulo 3
+    if(state.pmacMode==='link'){ $('p_mac').value=+taglia.toFixed(2); computePrestazioni(); }
+  }
+
+  /* ===== MODULO 3 · PRESTAZIONI ===== */
+  // SEER soglie Reg. UE 206/2012 zona Average
+  const CLASSI = [
+    {lbl:'A+++', seer:8.50, col:'#1A8A5A'},
+    {lbl:'A++',  seer:6.10, col:'#2EAD6A'},
+    {lbl:'A+',   seer:5.60, col:'#4CAF50'},
+    {lbl:'A',    seer:5.10, col:'#8BC34A'},
+    {lbl:'B',    seer:4.60, col:'#CDDC39'},
+    {lbl:'C',    seer:4.00, col:'#FFC107'},
+    {lbl:'D',    seer:3.40, col:'#FF9800'},
+    {lbl:'E',    seer:2.80, col:'#FF5722'},
+    {lbl:'F',    seer:2.10, col:'#F44336'},
+    {lbl:'G',    seer:0,    col:'#B71C1C'},
+  ];
+  // fattori SEER per zona
+  const FSEER_ZONA = {colder:1.05, average:1.0, warmer:0.95};
+  // fattore inverter vs on-off (rispetto all'EER nominale → SEER)
+  const FSEER_COMP = {inv:1.30, onoff:0.92};
+
+  // build barra classi (statica)
+  (function(){
+    const bar=$('classeBar');
+    CLASSI.forEach(c=>{
+      const div=document.createElement('div'); div.className='classe-item'; div.id='cl_'+c.lbl.replace('+','p');
+      div.innerHTML='<span class="cl-lbl" style="background:'+c.col+'">'+c.lbl+'</span>'+
+        '<span style="font-size:11.5px;color:var(--muted);flex:1">SEER ≥ '+c.seer.toFixed(2)+'</span>';
+      bar.appendChild(div);
+    });
+  })();
+
+  function setPmacMode(mode){
+    state.pmacMode=mode;
+    Array.prototype.forEach.call($('pmacMode').children,b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
+    const inp=$('p_mac');
+    if(mode==='link'){ inp.readOnly=true; inp.value=+(state.tagliaSuggerita||0).toFixed(2); $('macBadge').classList.remove('hide'); }
+    else{ inp.readOnly=false; $('macBadge').classList.add('hide'); }
+    computePrestazioni();
+  }
+  $('pmacMode').addEventListener('click', ev=>{ const b=ev.target.closest('button'); if(b) setPmacMode(b.dataset.m); });
+  ['p_mac','eer','cop','h_raff','clm','zona_seer'].forEach(id=> $(id).addEventListener('input', computePrestazioni));
+
+  function computePrestazioni(){
+    const Pmac=num('p_mac');
+    const eer=num('eer');
+    const hRaff=num('h_raff');
+    const clm=num('clm')/100;
+    const zonaSeer=$('zona_seer').value;
+
+    // SEER stimato
+    const fComp=FSEER_COMP[tipoComp]||1.0;
+    const fZona=FSEER_ZONA[zonaSeer]||1.0;
+    const seer = eer * fComp * fZona;
+
+    // energia frigorifera prodotta
+    const eFrig = Pmac * hRaff * clm;
+    // consumo
+    const eEl = seer>0 ? eFrig/seer : 0;
+
+    $('p_seer').textContent=fmt(seer,2);
+    $('p_eer').textContent=fmt(eer,2);
+    $('p_efrig').textContent=fmt(eFrig,0);
+    $('p_kwh').textContent=fmt(eEl,0);
+
+    // classe
+    let classeLabel='G';
+    for(const c of CLASSI){
+      if(seer>=c.seer){ classeLabel=c.lbl; break; }
+    }
+    $('p_classe_txt').textContent=classeLabel;
+
+    // highlight barra
+    CLASSI.forEach(c=>{
+      const el=$('cl_'+c.lbl.replace(/\+/g,'p'));
+      if(el) el.classList.toggle('active', c.lbl===classeLabel);
+    });
+  }
+
+  /* ===== NAV ===== */
+  function goStep(n){
+    Array.prototype.forEach.call(document.querySelectorAll('.module'),m=>m.hidden=(+m.dataset.step!==n));
+    Array.prototype.forEach.call(document.querySelectorAll('.step'),s=>s.setAttribute('aria-selected',+s.dataset.go===n));
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-go]'),el=>el.addEventListener('click',()=>goStep(+el.dataset.go)));
+
+  /* ===== init ===== */
+  syncGeo(); computeFab();
+  setPimpMode('man'); computeMacchina();
+  setPmacMode('man'); computePrestazioni();
+  // nascondi riga n. unità interne per monosplit
+  $('row_nui').style.display='none';
+})();
+</script>
+</body>
+</html>
